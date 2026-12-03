@@ -734,7 +734,7 @@ function pgEntry(){
   return h+'<p class="note">Forecast: sisa pekerjaan tiap item disebar ke minggu rencana yang belum lewat, sebanding rencananya. Item yang minggu rencananya sudah lewat diselesaikan dalam '+cfg.pgCatch+' minggu berikutnya. Isi tanggal forecast selesai untuk mengaturnya sendiri.</p></div>';
 }
 function vPg(){
-  if(!PG)return '<div class="panel">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')+'<h2>Belum ada data Progress Control</h2><p class="note">Unggah file Excel Progress Control yang berisi kolom ITEM DESCRIPTION, WEIGHT, dan rencana bobot per minggu (WEEK) dengan baris tanggal minggu di bawah judulnya. Rencana dibaca dari angka per minggu di file; aktual diisi di halaman ini.</p><div class="btnrow"><button class="primary" id="pg-up">Unggah Progress Control (.xlsx)</button></div></div>';
+  if(!PG)return '<div class="panel">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')+'<h2>Belum ada data Progress Control</h2><p class="note">Unggah file Excel Progress Control, atau file LPS yang punya sheet MASTER, yang berisi kolom ITEM DESCRIPTION, WEIGHT, dan rencana bobot per minggu (WEEK) dengan baris tanggal minggu di bawah judulnya. Rencana dibaca dari angka per minggu di file; aktual diisi di halaman ini.</p><div class="btnrow"><button class="primary" id="pg-up">Unggah Progress Control atau LPS (.xlsx)</button></div></div>';
   if(pgW==null)pgW=pgCur();pgW=Math.min(Math.max(pgW,0),PG.weeks.length+30);pgCompute();
   let opt='';for(let i=0;i<Math.max(PG.weeks.length,pgW+1);i++){const w=pgWk(i);opt+='<option value="'+i+'"'+(i===pgW?' selected':'')+'>'+wl(w.n)+' · '+fmt(w.d)+(i===pgCur()?' (minggu ini)':'')+'</option>'}
   let h='<div class="panel no-print">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')
@@ -888,7 +888,7 @@ function tgPrint(){if(tgPS==='all'){const A=tgAnch().filter(w=>w>P.cur);if(A.len
   return TGS&&TGS.T!=null?tgPrintWeek(tgSel,TGS):''}
 function tgPickWeek(){if(tgSel==null||tgSel>=PG.weeks.length){const nx=tgAnch().find(w=>w>P.cur);tgSel=nx!=null?nx:Math.min(P.cur+1,PG.weeks.length-1)}}
 function vTg(){
-  if(!PG)return '<div class="panel">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')+'<h2>Belum ada data Progress Control</h2><p class="note">Halaman Target memakai bobot dan rencana dari file Progress Control.</p><div class="btnrow"><button class="primary" id="pg-up">Unggah Progress Control (.xlsx)</button></div></div>';
+  if(!PG)return '<div class="panel">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')+'<h2>Belum ada data Progress Control</h2><p class="note">Halaman Target memakai bobot dan rencana dari file Progress Control.</p><div class="btnrow"><button class="primary" id="pg-up">Unggah Progress Control atau LPS (.xlsx)</button></div></div>';
   if(pgW==null)pgW=pgCur();pgW=Math.min(Math.max(pgW,0),PG.weeks.length-1);pgCompute();tgBuildEnt();tgPickWeek();TGS=tgSolve(tgSel);
   let opt='';for(let i=0;i<PG.weeks.length;i++){const w=pgWk(i);opt+='<option value="'+i+'"'+(i===pgW?' selected':'')+'>'+wl(w.n)+' · '+fmt(w.d)+(i===pgCur()?' (minggu ini)':'')+'</option>'}
   return '<div class="panel no-print"><div class="btnrow"><label>Aktual sampai minggu<select id="pg-w">'+opt+'</select></label><p class="note" style="flex:1;min-width:220px">Target disimpan terpisah untuk Semua, CSA, dan MEP sesuai filter disiplin di atas.</p></div></div>'
