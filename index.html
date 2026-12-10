@@ -158,6 +158,7 @@ h3{font-family:var(--display);font-size:14px;font-weight:600;margin:14px 0 0}
 </main>
 <input type="file" id="f-csv" accept=".csv,text/csv" hidden>
 <input type="file" id="f-xlsx" accept=".xlsx,.xlsm,.xls" hidden>
+<input type="file" id="f-pdf" accept=".pdf,application/pdf" hidden>
 <input type="file" id="f-json" accept=".json,application/json" hidden>
 
 <script>
@@ -805,8 +806,8 @@ function tgWarn(){const S=tgScope(),A=tgAnch(),out=[];let prev=null;
     if(w>P.cur&&S.a[w]<P.ac[P.cur])out.push('Target '+wl(pgWk(w).n)+' sudah terlampaui oleh aktual saat ini.');prev=w}
   if(TGS&&TGS.T!=null&&TGS.got<TGS.T-0.005)out.push('Target '+wl(pgWk(tgSel).n)+' tidak bisa dicapai dengan target item yang dikunci manual. Maksimal '+pp(TGS.got)+'%.');
   return out}
-function tgStatus(i){const S=tgScope();if(S.a[i]==null)return '';if(i>P.cur)return '<span class="pill acc">Target</span>';
-  return P.ac[i]>=S.a[i]-0.005?'<span class="pill ok">Tercapai</span>':'<span class="pill crit">Kurang '+pp(S.a[i]-P.ac[i])+'%</span>'}
+function tgStatus(i){const S=tgScope();if(S.a[i]==null)return '';const im=S.imp&&S.imp[i]?' <span class="pill" title="'+esc(S.imp[i].file)+', diimpor '+esc(S.imp[i].at)+'">Invoice</span>':'';if(i>P.cur)return '<span class="pill acc">Target</span>'+im;
+  return (P.ac[i]>=S.a[i]-0.005?'<span class="pill ok">Tercapai</span>':'<span class="pill crit">Kurang '+pp(S.a[i]-P.ac[i])+'%</span>')+im}
 let LG='id', NL='id-ID';
 const tr=(id,en)=>LG==='en'?en:LG==='both'&&id!==en?id+' / '+en:id;
 const th2=(id,en)=>LG==='en'?en:LG==='both'&&id!==en?id+'<br><span class="en">'+en+'</span>':id;
@@ -827,7 +828,7 @@ function tgSum(){
 }
 function tgWeeks(){
   const S=tgScope(),n=PG.weeks.length;
-  let h='<div class="panel"><div class="panel-h"><h2>Forecast manual</h2><p>Isi target progress kumulatif pada minggu yang Anda tentukan. Minggu di antaranya dihitung garis lurus.</p><span class="spacer"></span>'
+  let h='<div class="panel"><div class="panel-h"><h2>Forecast manual</h2><p>Isi target progress kumulatif pada minggu yang Anda tentukan. Minggu di antaranya dihitung garis lurus.</p><span class="spacer"></span><button id="tg-inv">Import target dari Invoice Plan (PDF)</button>'
    +(tgClear?'<span>Hapus semua target '+(discF?esc(discF):'Semua')+'?</span><button id="tg-clear-yes" class="b-miss" aria-pressed="true">Ya, hapus</button><button id="tg-clear-no">Batal</button>':'<button id="tg-clear"'+(tgAnch().length?'':' disabled')+'>Hapus semua target</button>')+'</div>'
    +'<div class="scroll" style="max-height:380px;overflow-y:auto"><table><thead><tr><th>Minggu</th><th>Tanggal</th><th class="num">Rencana kum.</th><th class="num">Aktual kum.</th><th>Target kum. %</th><th class="num">Selisih thd rencana</th><th>Status</th><th></th></tr></thead><tbody>';
   for(let i=0;i<n;i++){const w=pgWk(i),v=tgCurve(i);
@@ -891,7 +892,7 @@ function vTg(){
   if(!PG)return '<div class="panel">'+(pgMsg?'<div class="alert '+pgMsg.lv+'">'+esc(pgMsg.txt)+'</div>':'')+'<h2>Belum ada data Progress Control</h2><p class="note">Halaman Target memakai bobot dan rencana dari file Progress Control.</p><div class="btnrow"><button class="primary" id="pg-up">Unggah Progress Control atau LPS (.xlsx)</button></div></div>';
   if(pgW==null)pgW=pgCur();pgW=Math.min(Math.max(pgW,0),PG.weeks.length-1);pgCompute();tgBuildEnt();tgPickWeek();TGS=tgSolve(tgSel);
   let opt='';for(let i=0;i<PG.weeks.length;i++){const w=pgWk(i);opt+='<option value="'+i+'"'+(i===pgW?' selected':'')+'>'+wl(w.n)+' · '+fmt(w.d)+(i===pgCur()?' (minggu ini)':'')+'</option>'}
-  return '<div class="panel no-print"><div class="btnrow"><label>Aktual sampai minggu<select id="pg-w">'+opt+'</select></label><p class="note" style="flex:1;min-width:220px">Target disimpan terpisah untuk Semua, CSA, dan MEP sesuai filter disiplin di atas.</p></div></div>'
+  return invPanel()+'<div class="panel no-print"><div class="btnrow"><label>Aktual sampai minggu<select id="pg-w">'+opt+'</select></label><p class="note" style="flex:1;min-width:220px">Target disimpan terpisah untuk Semua, CSA, dan MEP sesuai filter disiplin di atas.</p></div></div>'
    +'<div class="panel" style="margin-top:18px" id="tg-sum">'+tgSum()+'</div><div id="tg-weeks" class="no-print" style="margin-top:18px">'+tgWeeks()+'</div><div id="tg-list" class="no-print" style="margin-top:18px">'+tgList()+'</div><div id="tg-pbox" class="print-only"></div>';
 }
 function tgRefreshWeeks(){TGS=tgSolve(tgSel);$('tg-sum').innerHTML=tgSum();const S=tgScope();
@@ -900,6 +901,105 @@ function tgRefreshWeeks(){TGS=tgSolve(tgSel);$('tg-sum').innerHTML=tgSum();const
 function tgRefreshItems(){TGS=tgSolve(tgSel);$('tg-sum').innerHTML=tgSum();let sum=0;
   for(const r of tgRows(TGS)){sum+=r.c;const k=r.it.k,a=$('tgi-'+k),n=$('tgn-'+k),c=$('tgc-'+k);const xc=$('tgx-'+k);if(xc)xc.innerHTML=sg(r.v-tgAt(r.it,tgSel));if(a)a.placeholder=pp(r.v);if(n)n.innerHTML=nk(r.d);if(c)c.textContent=pp(r.c)}
   const e=$('tg-sumc');if(e)e.textContent=pp(sum)+'%'}
+/* ---------- Import target dari Invoice Plan (PDF) ---------- */
+const PDFJS_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFJS_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let INV=null;
+function loadPdfLib(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise((ok,no)=>{const s=document.createElement('script');s.src=PDFJS_URL;
+  s.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER;ok(window.pdfjsLib)};s.onerror=()=>no(new Error('Pembaca PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.'));document.head.appendChild(s)})}
+const MONTHS={january:1,januari:1,jan:1,february:2,februari:2,feb:2,march:3,maret:3,mar:3,april:4,apr:4,may:5,mei:5,june:6,juni:6,jun:6,july:7,juli:7,jul:7,august:8,agustus:8,aug:8,agu:8,september:9,sep:9,october:10,oktober:10,oct:10,okt:10,november:11,nov:11,december:12,desember:12,dec:12,des:12};
+function invDate(s){const m=String(s).match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);if(!m)return null;const mo=MONTHS[m[2].toLowerCase()];return mo?dn(+m[3],mo,+m[1]):null}
+async function invRows(pdf,lib){const pages=[];
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+    /* koordinat layar setelah rotasi halaman: sebagian PDF invoice tersimpan berputar 90 derajat */
+    const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const m=lib.Util.transform(vp.transform,i.transform);return {x:m[4],y:m[5],s:i.str.trim()}}).sort((a,b)=>a.y-b.y||a.x-b.x);
+    const rows=[];for(const it of its){const r=rows[rows.length-1];if(r&&it.y-r.y<=3.5)r.cells.push(it);else rows.push({y:it.y,cells:[it]})}
+    rows.forEach(r=>r.cells.sort((a,b)=>a.x-b.x));pages.push(rows)}
+  return pages}
+function invCols(rows){
+  for(const r of rows){const h=r.cells.filter(c=>/^(material|installasi|instalasi|installation|commulative|cumulative|kumulatif)$/i.test(c.s));
+    if(h.length>=6){const w=rows.filter(q=>q.y<=r.y&&q.y>=r.y-25).flatMap(q=>q.cells).find(c=>/^(weight|bobot)$/i.test(c.s)&&c.x<h[0].x);
+      return {W:w?w.x:h[0].x-52,M1:h[0].x,I1:h[1].x,C1:h[2].x,M2:h[3].x,I2:h[4].x,C2:h[5].x,top:r.y+4}}}
+  return null}
+function invParse(pages){
+  let period=null,week=null,total=null,cols=null;const items=[];
+  pages.forEach((rows,pi)=>{
+    for(const r of rows){const t=r.cells.map(c=>c.s).join(' ');
+      if(period==null&&/^PERIOD\b/i.test(t))period=invDate(t.replace(/^PERIOD\s*:?/i,''));
+      if(week==null){const m=t.match(/^WEEK\s*:?\s*(\d+)/i);if(m)week=+m[1]}
+      if(total==null&&/^TOTAL\b/i.test(t)){const ps=t.match(/-?\d+(\.\d+)?%/g);if(ps)total=parseFloat(ps[ps.length-1])}}
+    if(rows.some(r=>r.cells.some(c=>/RECAPITULATION|REKAPITULASI/i.test(c.s))))return;
+    const c=invCols(rows)||cols;if(!c)return;cols=c;
+    for(const r of rows){if(r.y<c.top)continue;
+      const g={d:[],w:[],m:[],i:[],c:[],wm:[],wi:[],wc:[]};
+      for(const x of r.cells){const k=x.x<c.W-3?'d':x.x<c.M1-3?'w':x.x<c.I1-3?'m':x.x<c.C1-3?'i':x.x<c.M2-3?'c':x.x<c.I2-3?'wm':x.x<c.C2-3?'wi':'wc';g[k].push(x.s)}
+      const w=num(g.w.join(''));if(w==null)continue;
+      const d=g.d.join(' ').replace(/^[-\s]+/,'').trim();if(!d||/^(grand\s+)?total\b/i.test(d))continue;
+      const pc=a=>num(a.join('').replace(/%/g,''));
+      items.push({d,w,m:pc(g.m),i:pc(g.i),c:pc(g.c),wc:num(g.wc.join(''))||0});
+    }});
+  return {period,week,total,items};
+}
+const invKey=s=>String(s).toLowerCase().replace(/^[-\s]+/,'').replace(/[^a-z0-9]/g,'').slice(0,24);
+function invMatch(A){
+  const B=PG.items,n=A.length,m=B.length,M=m+1,ka=A.map(x=>invKey(x.d)),kb=B.map(x=>invKey(x.d));
+  const eq=(i,j)=>ka[i]===kb[j]&&Math.abs(A[i].w-B[j].w)<=0.0051;
+  const L=new Uint16Array((n+1)*M);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i*M+j]=eq(i,j)?L[(i+1)*M+j+1]+1:Math.max(L[(i+1)*M+j],L[i*M+j+1]);
+  const pairs=[];let i=0,j=0;
+  while(i<n&&j<m){if(eq(i,j)){pairs.push([i,j]);i++;j++}else if(L[(i+1)*M+j]>=L[i*M+j+1])i++;else j++}
+  /* celah berukuran sama dengan bobot yang sama dipasangkan berurutan, untuk uraian yang ditulis berbeda */
+  const out=[];let pi=-1,pj=-1;
+  for(const [a,b] of pairs.concat([[n,m]])){const ga=a-pi-1,gb=b-pj-1;
+    if(ga>0&&ga===gb){let ok=true;for(let k=1;k<=ga;k++)if(Math.abs(A[pi+k].w-B[pj+k].w)>0.0051){ok=false;break}if(ok)for(let k=1;k<=ga;k++)out.push([pi+k,pj+k,1])}
+    if(a<n)out.push([a,b,0]);pi=a;pj=b}
+  return out;
+}
+async function invLoad(f){
+  try{
+    if(!PG)throw new Error('Unggah file Progress Control atau LPS dulu di tab Progress.');
+    const lib=await loadPdfLib(),pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    const r=invParse(await invRows(pdf,lib));
+    if(!r.items.length)throw new Error('Tidak ada baris item yang terbaca. Pastikan PDF adalah Plan Invoice dengan kolom WEIGHT, Material, Installasi, dan Commulative.');
+    if(r.period==null)throw new Error('Tanggal PERIOD tidak ditemukan di PDF.');
+    const pairs=invMatch(r.items),used=new Set(pairs.map(p=>p[0]));
+    INV={file:f.name,...r,pairs,un:r.items.filter((x,i)=>!used.has(i)),w:pgIdx(r.period)};
+  }catch(x){INV={err:x.message,file:f.name}}
+  view='tg';render();
+}
+/* persen di PDF dibulatkan; untuk item berbobot cukup besar, kontribusi 4 desimal memberi persen yang lebih teliti */
+function invPct(x,it){const c=x.c||0;if(x.wc>0&&it.w>0.01){const v=x.wc/it.w*100;if(Math.abs(v-c)<=0.6)return Math.min(100,v)}return c}
+function invSummary(){
+  const I=INV,its=PG.items,byB={};let got=0,fuzzy=0;
+  for(const [a,b,z] of I.pairs){const it=its[b],x=I.items[a],v=it.w*invPct(x,it)/100;got+=v;if(z)fuzzy++;const o=byB[it.b]||(byB[it.b]={n:0,v:0});o.n++;o.v+=v}
+  return {got,fuzzy,byB,read:I.items.reduce((s,x)=>s+x.wc,0),tot:PG.items.reduce((s,i)=>s+i.w,0)}}
+function invPanel(){
+  if(!INV)return '';
+  if(INV.err)return '<div class="panel no-print" style="margin-bottom:18px"><div class="alert crit">Import '+esc(INV.file)+' gagal: '+esc(INV.err)+'</div><div class="btnrow"><button id="inv-no">Tutup</button></div></div>';
+  const I=INV,s=invSummary(),wk=pgWk(I.w),S=tg.all||{a:{},o:{}},T=I.total!=null?I.total:s.got/s.tot*100;
+  const unv=I.un.filter(x=>(x.c||0)>0);
+  let h='<div class="panel no-print" style="margin-bottom:18px"><div class="panel-h"><h2>Pratinjau import target dari Invoice Plan</h2><p>'+esc(I.file)+'</p></div>'
+   +'<div class="kpis"><div class="kpi"><div class="l">Periode invoice</div><div class="v" style="font-size:20px">'+fmt(I.period)+' – '+fmt(I.period+6)+'</div><div class="s">week '+(I.week!=null?I.week:'-')+' di invoice</div></div>'
+   +'<div class="kpi"><div class="l">Masuk ke minggu</div><div class="v">'+wl(wk.n)+'</div><div class="s">'+fmt(wk.d)+' – '+fmt(wk.d+6)+' di aplikasi</div></div>'
+   +'<div class="kpi"><div class="l">Target total</div><div class="v">'+(I.total!=null?pp(I.total)+'%':'-')+'</div><div class="s">dari halaman rekap invoice</div></div>'
+   +'<div class="kpi"><div class="l">Terbaca dari item</div><div class="v">'+pp(s.got/s.tot*100)+'%</div><div class="s">'+I.pairs.length+' dari '+I.items.length+' item cocok dengan '+PG.items.length+' item BOQ · jumlah kolom kontribusi di PDF '+pp(s.read)+'%</div></div></div>';
+  const gap=I.total!=null?I.total-s.got/s.tot*100:0;
+  if(Math.abs(gap)>=0.01)h+='<div class="alert warn" style="margin-top:12px">Selisih '+pp(gap)+'% antara total invoice dan jumlah item yang cocok. '+(gap>0?'Sisanya diisi otomatis dari item yang belum terkunci, mengikuti urutan rencana.':'Total item lebih besar dari total invoice; target minggu ini dipakai sesuai jumlah item.')+'</div>';
+  if(I.week!=null&&I.week!==wk.n)h+='<div class="alert warn" style="margin-top:8px">Nomor minggu berbeda: invoice menyebut week '+I.week+', aplikasi menamai periode yang sama '+wl(wk.n)+'. Target disimpan berdasarkan tanggal periode.</div>';
+  if(S.a[I.w]!=null)h+='<div class="alert warn" style="margin-top:8px">'+wl(wk.n)+' sudah punya target '+pp(S.a[I.w])+'%. Import akan menggantinya beserta target item yang diisi manual di minggu itu.</div>';
+  h+='<h3>Per bill</h3><div class="scroll"><table><thead><tr><th>Bill</th><th class="num">Item</th><th class="num">Target thd total</th></tr></thead><tbody>'
+   +Object.entries(s.byB).map(([b,o])=>'<tr><td>'+esc(b)+'</td><td class="num">'+o.n+'</td><td class="num">'+pp3(o.v/s.tot*100)+'</td></tr>').join('')+'</tbody></table></div>';
+  if(unv.length)h+='<h3>Item invoice yang tidak cocok dengan BOQ ('+unv.length+')</h3><div class="scroll" style="max-height:240px;overflow-y:auto"><table><thead><tr><th>Uraian di invoice</th><th class="num">Bobot</th><th class="num">Kumulatif</th><th class="num">Kontribusi</th></tr></thead><tbody>'
+   +unv.map(x=>'<tr><td>'+esc(x.d)+'</td><td class="num">'+pp(x.w)+'</td><td class="num">'+pp(x.c||0)+'%</td><td class="num">'+pp3(x.wc)+'</td></tr>').join('')+'</tbody></table></div>';
+  if(s.fuzzy)h+='<p class="note">'+s.fuzzy+' item dicocokkan dari posisi dan bobotnya karena uraiannya ditulis berbeda.</p>';
+  return h+'<div class="btnrow" style="margin-top:12px"><button class="primary" id="inv-yes">Simpan sebagai target '+wl(wk.n)+' ('+pp(T)+'%)</button><button id="inv-no">Batal</button><span class="note">Disimpan untuk disiplin Semua.</span></div></div>';
+}
+function invSave(){
+  const I=INV,s=invSummary(),S=tg.all||(tg.all={a:{},o:{}}),o={};
+  for(const [a,b] of I.pairs)o[PG.items[b].k]=+Math.max(0,Math.min(100,invPct(I.items[a],PG.items[b]))).toFixed(4);
+  S.a[I.w]=+(I.total!=null?I.total:s.got/s.tot*100).toFixed(4);S.o[I.w]=o;
+  (S.imp||(S.imp={}))[I.w]={file:I.file,at:n2iso(TODAY),week:I.week,total:I.total,items:I.pairs.length};
+  discF='';tgSel=I.w;INV=null;saveState();render();
+}
 function vSet(){
   let h='';
   if(msg)h+='<div class="alert '+msg.lv+'" style="margin-bottom:14px">'+esc(msg.txt)+'</div>';
@@ -962,6 +1062,9 @@ document.addEventListener('click',e=>{
     case 'r-print':case 'la-print':case 'pg-print':window.print();return;
     case 'pg-up':$('f-xlsx').click();return;
     case 'tg-print':{LG=cfg.pdfLang||'both';NL=LG==='en'?'en-US':'id-ID';$('tg-sum').innerHTML=tgSum();$('tg-pbox').innerHTML=tgPrint();LG='id';NL='id-ID';window.print();$('tg-sum').innerHTML=tgSum();return}
+    case 'tg-inv':$('f-pdf').click();return;
+    case 'inv-yes':invSave();return;
+    case 'inv-no':INV=null;break;
     case 'tg-clear':tgClear=true;break;case 'tg-clear-no':tgClear=false;break;
     case 'tg-clear-yes':tg[discF||'all']={a:{},o:{}};tgClear=false;saveState();break;
     case 'pg-bulk':{const v=num(($('pg-bulkv')||{}).value);if(v==null)return;pgBulk=Math.max(0,Math.min(100,v));break}
@@ -981,8 +1084,9 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='w-sel'){selW=+el.value;confirmClose=false;render();return}
+  if(el.id==='f-pdf'&&el.files[0]){const f=el.files[0];el.value='';invLoad(f);return}
   if(el.id==='f-xlsx'&&el.files[0]){const f=el.files[0];el.value='';pgLoadFile(f);return}
-  if(el.dataset.tga!=null){const w=+el.dataset.tga,v=num(el.value),S=tgScope();if(v==null)delete S.a[w];else S.a[w]=Math.max(0,Math.min(100,v));saveState();tgRefreshWeeks();return}
+  if(el.dataset.tga!=null){const w=+el.dataset.tga,v=num(el.value),S=tgScope();if(v==null){delete S.a[w];if(S.imp)delete S.imp[w]}else S.a[w]=Math.max(0,Math.min(100,v));saveState();tgRefreshWeeks();return}
   if(el.dataset.tgo!=null){const k=el.dataset.tgo,v=num(el.value),S=tgScope(),o=S.o[tgSel]||(S.o[tgSel]={});if(v==null)delete o[k];else o[k]=Math.max(0,Math.min(100,v));saveState();tgRefreshItems();return}
   if(el.id==='tg-q'){tgQ=el.value;render();return}
   if(el.id==='tg-bill'){tgBill=el.value;render();return}
